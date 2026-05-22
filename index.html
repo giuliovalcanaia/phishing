@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contador de Visitas Seguro - Firebase</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background-color: #f7fafc;
+      color: #2d3748;
+    }
+
+    .container {
+      max-width: 480px;
+      padding: 40px 20px;
+      background-color: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      text-align: center;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 8px;
+      color: #1a202c;
+    }
+
+    p {
+      font-size: 1rem;
+      color: #718096;
+      margin-bottom: 24px;
+    }
+
+    .counter-box {
+      font-size: 3rem;
+      font-weight: 800;
+      color: #3182ce;
+      margin: 20px 0;
+      padding: 10px;
+      background-color: #ebf8ff;
+      border-radius: 8px;
+      display: inline-block;
+      min-width: 120px;
+    }
+
+    #status {
+      font-size: 0.95rem;
+      margin-top: 15px;
+      font-weight: 500;
+      color: #4a5568;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h1>Bem-vindo!</h1>
+    <p>Acompanhe o número de visualizações em tempo real.</p>
+
+    <div class="counter-box" id="counter-display">...</div>
+    <div id="status">Verificando seu acesso...</div>
+  </div>
+
+  <script type="module">
+    // Adicionamos a função 'get' para apenas ler o banco de dados sem alterar
+    import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {getDatabase, ref, runTransaction, get} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // Cole aqui as suas chaves do Firebase:
+    const firebaseConfig = {
+      apiKey: "COLE_SUA_API_KEY_AQUI",
+      authDomain: "phishing-86ad7.firebaseapp.com",
+      databaseURL: "https://phishing-86ad7-default-rtdb.firebaseio.com",
+      projectId: "phishing-86ad7",
+      storageBucket: "phishing-86ad7.appspot.com",
+      messagingSenderId: "COLE_SEU_SENDER_ID_AQUI",
+      appId: "COLE_SEU_APP_ID_AQUI"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const counterRef = ref(db, 'contador_visitas');
+
+    const counterDisplay = document.getElementById('counter-display');
+    const statusDiv = document.getElementById('status');
+
+    // 1. Verifica se o usuário já visitou a página antes
+    const jaVisitou = localStorage.getItem('ja_visitou');
+
+    if (jaVisitou) {
+      // Se já visitou, nós APENAS LEMOS o valor do banco de dados
+      get(counterRef).then((snapshot) => {
+        if (snapshot.exists()) {
+          counterDisplay.innerText = snapshot.val();
+          statusDiv.innerText = "Você já havia registrado sua visita antes!";
+          statusDiv.style.color = "#718096"; // Tom cinza
+        } else {
+          counterDisplay.innerText = "0";
+        }
+      }).catch((error) => {
+        console.error("Erro ao ler dados:", error);
+        statusDiv.innerText = "Erro ao carregar o contador.";
+        statusDiv.style.color = "#e53e3e";
+      });
+
+    } else {
+      // Se NÃO visitou, fazemos a transação de somar +1
+      statusDiv.innerText = "Registrando sua visita no Firebase...";
+
+      runTransaction(counterRef, (valorAtual) => {
+        return (valorAtual || 0) + 1;
+      })
+        .then(({committed, snapshot}) => {
+          if (committed) {
+            // Grava o sucesso na tela
+            counterDisplay.innerText = snapshot.val();
+            statusDiv.innerText = "Visita registrada com sucesso!";
+            statusDiv.style.color = "#38a169";
+
+            // 2. Cria o "cookie" (localStorage) para impedir que conte novamente no próximo F5
+            localStorage.setItem('ja_visitou', 'true');
+          }
+        })
+        .catch((error) => {
+          console.error("Erro na transação:", error);
+          statusDiv.innerText = "Erro ao registrar a visita.";
+          statusDiv.style.color = "#e53e3e";
+        });
+    }
+  </script>
+</body>
+
+</html>
